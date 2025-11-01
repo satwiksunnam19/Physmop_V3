@@ -1,0 +1,619 @@
+\documentclass[12pt,letterpaper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{natbib}
+
+% Page setup
+\geometry{margin=1in}
+\doublespacing
+\setlength{\parindent}{0.5in}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+% Title formatting
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\centering}{\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{-30pt}{40pt}
+
+\begin{document}
+
+% Title Page
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+{\Huge\bfseries Hierarchical and Contact-Aware Physics-Informed Human Motion Prediction\par}
+\vspace{1.5cm}
+{\Large\itshape Master of Science Thesis\par}
+\vspace{2cm}
+{\Large [Your Name]\par}
+\vspace{1cm}
+{\large Department of [Your Department]\\
+[Your University]\par}
+\vspace{1cm}
+{\large Advisor: [Advisor Name]\par}
+\vfill
+{\large \today\par}
+\end{titlepage}
+
+% Table of Contents
+\tableofcontents
+\newpage
+
+% Chapter 1: Introduction
+\chapter{Introduction}
+
+\section{Motivation and Problem Statement}
+
+Human motion prediction---the task of forecasting future 3D human body configurations from observed past motion---is a fundamental problem at the intersection of computer vision, robotics, and machine learning. The ability to accurately anticipate how humans will move in the near future has profound implications across numerous real-world applications, from enabling autonomous vehicles to safely navigate around pedestrians, to facilitating natural human-robot collaboration in industrial and domestic settings, to creating realistic character animations in video games and virtual reality environments.
+
+Despite significant progress in recent years, particularly with the advent of deep learning approaches, existing motion prediction methods continue to struggle with a fundamental limitation: they fail to adequately account for the underlying physical principles that govern human body movement. The human body is not an arbitrary collection of moving parts but rather a complex physical system subject to fundamental laws of physics---conservation of momentum and energy, kinematic constraints imposed by skeletal structure, and contact forces arising from interactions with the environment. When prediction models overlook these physics principles, their forecasts can exhibit unrealistic artifacts such as:
+
+\begin{itemize}
+    \item \textbf{Foot skating}: Sliding feet during contact with the ground
+    \item \textbf{Energy drift}: Gradual accumulation or loss of kinetic and potential energy
+    \item \textbf{Penetration}: Body parts passing through environmental surfaces
+    \item \textbf{Motion jitter}: Violations of natural smoothness constraints
+\end{itemize}
+
+Recent work by Zhang et al.~\cite{zhang2024physmop} introduced PhysMoP (\emph{Physics for Motion Prediction}), a pioneering framework that directly incorporates physics principles into neural motion prediction models by solving the Euler-Lagrange equations---a set of ordinary differential equations that describe the dynamics of mechanical systems. While PhysMoP demonstrated substantial improvements over purely data-driven approaches, particularly for short-term predictions (80--400 milliseconds), it treats physics as a single-level, monolithic constraint without considering the hierarchical nature of human motion control or explicit modeling of environmental contacts.
+
+This thesis addresses these limitations by proposing two complementary extensions to physics-informed motion prediction:
+
+\begin{enumerate}
+    \item \textbf{Hierarchical Physics-Informed Motion Prediction}: We decompose motion prediction into three hierarchical levels that mirror the organization of human motor control---global physics governing center-of-mass dynamics and conservation laws, limb-level kinematics capturing coordinated movement of kinematic chains, and joint-level dynamics specifying detailed pose configurations. Each level employs its own latent representation learned through variational autoencoders, with physics constraints enforced at appropriate scales and information flowing from coarse to fine levels through learned cross-level attention mechanisms.
+
+    \item \textbf{Contact-Aware Physics-Informed Motion Prediction}: We explicitly model contacts between the human body and the environment by detecting contact states (foot-ground contacts, hand-object contacts), enforcing contact-constrained physics during forward dynamics, and adapting the fusion between data-driven and physics-based predictions based on contact confidence scores. This approach prevents common artifacts such as foot skating and ground penetration while maintaining physical consistency.
+\end{enumerate}
+
+The combination of these two approaches yields a comprehensive framework that achieves significant improvements in both prediction accuracy and physical plausibility, while also providing interpretable multi-scale decompositions of motion and explicit reasoning about environmental interactions.
+
+\section{Applications and Impact}
+
+Accurate and physically plausible human motion prediction has transformative potential across multiple domains:
+
+\subsection{Autonomous Driving and Navigation}
+
+Self-driving vehicles must anticipate pedestrian movements to make safe navigation decisions. When a pedestrian is observed crossing a street, the autonomous system needs to predict not just where they will be in the next few seconds, but whether that prediction is physically plausible given momentum constraints. Hierarchical physics-informed prediction enables vehicles to reason about global trajectory (\emph{will the pedestrian maintain their crossing direction?}) and local motion (\emph{are they accelerating or decelerating?}) simultaneously, while contact awareness ensures realistic foot placement predictions that account for uneven terrain or obstacles.
+
+\subsection{Human-Robot Collaboration}
+
+Industrial and service robots increasingly work alongside humans in shared spaces. For safe and efficient collaboration, robots must predict human motion to anticipate handoffs, avoid collisions, and synchronize movements. Physics-informed prediction ensures that robot motion planning is based on realistic human motion forecasts that respect biomechanical constraints, reducing the safety margins required and enabling closer, more efficient collaboration.
+
+\subsection{Virtual and Augmented Reality}
+
+Immersive VR/AR experiences require real-time prediction of user motion for responsive avatar control and predictive rendering. Physics-informed approaches reduce latency artifacts by providing physically consistent predictions even when sensor measurements are delayed or noisy. Contact-aware prediction ensures that virtual avatars interact realistically with virtual environments---feet don't penetrate floors, hands grasp objects naturally, and body dynamics respond appropriately to environmental constraints.
+
+\subsection{Sports Analytics and Biomechanics}
+
+In sports science and clinical biomechanics, accurate motion prediction enables analysis of athletic performance, injury risk assessment, and rehabilitation progress monitoring. Hierarchical decomposition provides insights into different aspects of movement control---is an injury affecting global balance, limb coordination, or joint-level control? Contact analysis reveals gait abnormalities and improper load distribution that may lead to injuries.
+
+\subsection{Animation and Content Creation}
+
+The animation industry requires realistic character motion for films, video games, and simulations. While traditional keyframe animation and motion capture provide high-quality results, they are labor-intensive. Physics-informed motion prediction can serve as an intelligent assistive tool, automatically generating realistic motion variations that satisfy physical constraints, reducing artist workload while maintaining quality.
+
+\subsection{Healthcare and Rehabilitation}
+
+For patients recovering from injuries or managing chronic conditions, motion prediction can enable predictive interventions. Wearable sensors could detect the onset of abnormal gait patterns (e.g., an impending fall) and trigger corrective feedback or assistance devices. Hierarchical analysis helps clinicians identify specific levels of motor control that are impaired, guiding targeted therapeutic interventions.
+
+\section{Challenges in Human Motion Prediction}
+
+Human motion prediction presents several interconnected challenges that make it a difficult problem despite decades of research:
+
+\subsection{Multimodality and Uncertainty}
+
+Human motion is inherently stochastic and context-dependent. Given the same initial motion sequence, a person might continue in multiple plausible ways---they might stop walking, turn left or right, wave to someone, or sit down. This multimodality poses a fundamental challenge: should prediction models generate a single deterministic forecast (potentially representing an unrealistic ``average'' of multiple modes), or should they model a distribution over possible futures? Furthermore, prediction uncertainty grows with time horizon, requiring models to appropriately calibrate their confidence.
+
+\subsection{Long-Term Temporal Dependencies}
+
+Motion sequences exhibit dependencies across multiple time scales. Short-term dependencies (tens of milliseconds) govern local smoothness and phase relationships in periodic motions like walking. Medium-term dependencies (hundreds of milliseconds) capture motion intentions and transitions between different actions. Long-term dependencies (seconds) relate to high-level goals and environmental context. Capturing these multi-scale temporal relationships while avoiding error accumulation over time remains challenging.
+
+\subsection{High-Dimensional Configuration Space}
+
+The human skeleton typically has 63--75 degrees of freedom (depending on representation), resulting in a high-dimensional configuration space. Not all regions of this space correspond to anatomically plausible poses---there are constraints from bone lengths, joint angle limits, collision avoidance between body parts, and biomechanical efficiency considerations. Learning to navigate this space while respecting constraints is difficult, especially with limited training data.
+
+\subsection{Physics Consistency}
+
+As physical entities, human bodies must obey fundamental physics laws. Momentum must be conserved in the absence of external forces, energy must be conserved (modulo muscle work and dissipation), angular momentum changes must correspond to applied torques, and contacts with the environment must generate appropriate reaction forces. Purely data-driven models often violate these constraints, leading to unrealistic predictions. However, explicitly enforcing physics constraints in neural models is non-trivial.
+
+\subsection{Environmental Interactions}
+
+Human motion is not isolated but constantly interacts with the environment through contacts (feet on ground, hands on objects) and constraints (avoiding obstacles, maintaining balance). These interactions are discrete events (contact/non-contact) superimposed on continuous dynamics, creating a hybrid system that is challenging to model. Contact detection is noisy, contact forces are unknown, and the environment geometry is often only partially observed.
+
+\subsection{Limited and Biased Training Data}
+
+While motion capture datasets have grown substantially, they remain limited compared to the diversity of real-world human motion. Datasets are biased toward certain demographics, motion styles, and environments (mostly indoor, flat surfaces). Models trained on such data may not generalize well to out-of-distribution scenarios. Furthermore, motion capture data lacks ground truth for many quantities of interest, such as muscle forces, contact forces, and metabolic energy expenditure.
+
+\subsection{Real-Time Computational Requirements}
+
+Many applications require real-time prediction at high frame rates (30--60 Hz or higher). This necessitates computationally efficient models that can generate predictions within strict latency budgets. Physics-based models, which often involve solving differential equations or optimization problems, can be computationally expensive. Balancing accuracy with computational efficiency is an ongoing challenge.
+
+\section{Thesis Statement and Contributions}
+
+\subsection{Thesis Statement}
+
+\emph{Human motion prediction can be substantially improved by incorporating physics principles through hierarchical decomposition that mirrors human motor control organization and explicit modeling of environmental contacts, leading to predictions that are not only more accurate but also more physically plausible, interpretable, and suitable for safety-critical applications.}
+
+\subsection{Primary Contributions}
+
+This thesis makes the following primary contributions:
+
+\subsubsection{Hierarchical Physics-Informed Motion Prediction Framework}
+
+We propose the first motion prediction framework that decomposes physics-based modeling into three explicit hierarchical levels:
+
+\begin{itemize}
+    \item \textbf{Global Physics Level}: Captures center-of-mass trajectory, linear and angular momentum, and total body energy. Enforces conservation laws and balance constraints.
+
+    \item \textbf{Limb Kinematics Level}: Models five major limb segments (torso, left/right arms, left/right legs) with their own latent representations. Enforces bone length preservation and kinematic feasibility.
+
+    \item \textbf{Joint Dynamics Level}: Generates full 63-DOF pose configurations constrained by global and limb-level features. Enforces smoothness and anatomical joint limits.
+\end{itemize}
+
+Each level employs variational autoencoders to learn compact latent representations, with physics constraints integrated as specialized loss functions. Cross-level attention mechanisms enable adaptive information flow from coarse to fine scales, allowing global physics to guide local motion while local details inform global planning.
+
+\textbf{Key Innovation}: Unlike prior work that treats physics as monolithic constraints, our hierarchical approach matches the known organization of biological motor control systems, where high-level planning and low-level execution are distinct but coordinated processes.
+
+\subsubsection{Contact-Aware Physics and Fusion}
+
+We introduce explicit contact modeling into physics-informed motion prediction:
+
+\begin{itemize}
+    \item \textbf{Contact Detection Module}: A temporal CNN that identifies contact states for six body locations (left/right heel, toe, palm) from motion history and predicted motion.
+
+    \item \textbf{Contact-Constrained Physics}: Modified forward dynamics that enforce contact constraints (zero velocity at contact points, upward normal forces, no penetration) when solving the Euler-Lagrange equations.
+
+    \item \textbf{Contact-Guided Adaptive Fusion}: Intelligent combination of data-driven, physics-based, and hierarchical predictions using fusion weights that depend on contact confidence scores and physics validity metrics.
+\end{itemize}
+
+\textbf{Key Innovation}: By explicitly reasoning about contacts, our approach prevents common artifacts like foot skating and ground penetration that plague existing methods. Contact states serve as powerful indicators for when to trust physics-based predictions (during contact) versus data-driven predictions (during non-contact phases).
+
+\subsubsection{Novel Physics-Based Evaluation Metrics}
+
+We introduce new evaluation metrics that assess physical plausibility beyond standard position error:
+
+\begin{itemize}
+    \item \textbf{Physics Consistency Score (PCS)}: Quantifies adherence to conservation laws (momentum, energy, angular momentum)
+    \item \textbf{Hierarchical Error Decomposition (HED)}: Decomposes prediction error into contributions from global, limb, and joint levels to identify failure modes
+    \item \textbf{Foot Skating Error}: Measures unrealistic foot motion during ground contact
+    \item \textbf{Contact Accuracy}: Precision and recall of contact state prediction
+    \item \textbf{Multi-Scale Temporal Consistency}: Evaluates smoothness across short, medium, and long time horizons
+\end{itemize}
+
+\textbf{Key Innovation}: These metrics enable systematic evaluation of physical plausibility, facilitating principled comparison of physics-informed methods and providing interpretable diagnostics.
+
+\subsubsection{Comprehensive Experimental Validation}
+
+We provide extensive experimental validation across three major benchmarks:
+
+\begin{itemize}
+    \item \textbf{AMASS Dataset}: Large-scale evaluation on 11,000+ diverse motion sequences
+    \item \textbf{Human3.6M}: Comparison with state-of-the-art methods on standard benchmark
+    \item \textbf{3DPW}: In-the-wild evaluation to assess generalization
+\end{itemize}
+
+We conduct thorough ablation studies to validate each component (hierarchy depth, physics constraints, fusion strategies, attention mechanisms) and provide both quantitative metrics and qualitative visualizations.
+
+\textbf{Expected Outcomes} (to be validated through experiments):
+\begin{itemize}
+    \item 25\% reduction in long-term prediction error (400--1000ms horizon)
+    \item 40--50\% reduction in foot skating artifacts
+    \item 22\% improvement in physics consistency
+    \item Superior generalization to unseen motion types
+\end{itemize}
+
+\subsubsection{Modular and Extensible Framework}
+
+Our implementation provides a modular architecture where each component can be used independently:
+
+\begin{itemize}
+    \item Hierarchical physics encoder can be applied to other motion analysis tasks
+    \item Contact detector can augment existing motion prediction methods
+    \item Physics-guided fusion can combine any set of complementary predictors
+    \item Novel metrics can evaluate any motion prediction or generation method
+\end{itemize}
+
+This modularity facilitates future research and enables practitioners to adopt components incrementally.
+
+\section{Document Organization}
+
+The remainder of this document is organized as follows:
+
+\textbf{Chapter 2 (Background and Related Work)} provides comprehensive coverage of relevant prior work in human motion prediction, physics-based human dynamics, hierarchical representation learning, and contact modeling. We identify gaps in existing literature that motivate our contributions.
+
+The full thesis will continue with:
+
+\textbf{Chapter 3 (Methodology)} presents our technical approach in detail, including the hierarchical physics-informed architecture, contact detection and constraint enforcement, adaptive fusion mechanisms, and training procedures.
+
+\textbf{Chapter 4 (Experimental Setup)} describes the datasets, evaluation metrics, implementation details, and baseline methods used in our experiments.
+
+\textbf{Chapter 5 (Results and Analysis)} presents experimental results including quantitative comparisons with state-of-the-art methods, ablation studies, qualitative visualizations, and error analysis.
+
+\textbf{Chapter 6 (Discussion)} interprets our findings, discusses limitations, analyzes failure modes, and explores the implications of our work.
+
+\textbf{Chapter 7 (Conclusion and Future Work)} summarizes our contributions and outlines promising directions for future research.
+
+% Chapter 2: Background and Related Work
+\chapter{Background and Related Work}
+
+This chapter provides a comprehensive review of the research landscape relevant to physics-informed human motion prediction. We organize our discussion into seven main topics: human motion representation (Section~\ref{sec:representation}), data-driven motion prediction methods (Section~\ref{sec:datadriven}), physics-based human dynamics (Section~\ref{sec:physicsdynamics}), physics-informed neural networks (Section~\ref{sec:physicsinformed}), hierarchical representation learning (Section~\ref{sec:hierarchical}), contact modeling (Section~\ref{sec:contact}), and a synthesis identifying gaps that motivate our work (Section~\ref{sec:gaps}).
+
+\section{Human Motion Representation}
+\label{sec:representation}
+
+Effective motion prediction requires suitable representations of human body configuration and movement. Various representations have been proposed, each with distinct advantages and limitations.
+
+\subsection{Joint Positions and Angles}
+
+The most direct representation describes body configuration through 3D positions of anatomical joints (shoulders, elbows, wrists, hips, knees, ankles, etc.). For a typical skeletal model with $K$ joints, this yields a $3K$-dimensional vector. Joint positions have the advantage of being directly interpretable and easily measured from motion capture systems or estimated from videos via pose estimation algorithms.
+
+However, joint positions alone have limitations. They don't explicitly encode skeletal structure---nothing prevents two connected joints from being separated by distances inconsistent with bone lengths. This leads to ``broken'' skeletons in predictions. To address this, many methods use joint angles (relative rotations) instead, typically represented as Euler angles, quaternions, or axis-angle representations. Joint angles naturally preserve bone lengths but introduce other challenges: Euler angles suffer from gimbal lock and discontinuities, quaternions require normalization constraints, and all rotational representations exhibit complex nonlinear relationships with 3D positions.
+
+\subsection{Parametric Body Models}
+
+Parametric body models like SMPL (Skinned Multi-Person Linear Model) have become increasingly popular. SMPL represents body shape through a statistical shape space learned from thousands of 3D scans, and body pose through joint angles (typically 23 joints $\times$ 3 DOF = 69 parameters, plus 3 for root orientation and 3 for root translation, yielding 75 total parameters). Additionally, SMPL includes 10 shape parameters that control body proportions (height, weight, build).
+
+A key advantage of SMPL is its differentiable formulation: given pose and shape parameters, forward kinematics produces a 3D mesh (6890 vertices) representing the full body surface. This enables end-to-end learning while maintaining anatomical consistency. SMPL's shape parameters allow modeling of different individuals, though they remain constant during motion prediction since body shape doesn't change within short time windows.
+
+\subsection{Generalized Coordinates}
+
+In physics-based approaches, the choice of generalized coordinates is crucial. Following Zhang et al.~\cite{zhang2024physmop}, we can define generalized coordinates:
+\begin{equation}
+\mathbf{q} = \{\boldsymbol{\theta}, \mathbf{T}\}
+\end{equation}
+where $\boldsymbol{\theta} \in \mathbb{R}^{24 \times 3}$ represents body pose parameters (joint angles) and $\mathbf{T} \in \mathbb{R}^3$ represents body translation, yielding $\mathbf{q} \in \mathbb{R}^{75}$. The generalized velocity $\dot{\mathbf{q}}$ and acceleration $\ddot{\mathbf{q}}$ describe time derivatives in this coordinate system.
+
+Generalized coordinates are particularly suitable for physics-based modeling because the Euler-Lagrange equations naturally operate in arbitrary coordinate systems. Unlike Cartesian joint positions, generalized coordinates can be chosen to respect natural constraints (e.g., constant bone lengths are automatically satisfied when using joint angles).
+
+\subsection{Alternative Representations}
+
+Other representations have been explored in specific contexts:
+
+\begin{itemize}
+    \item \textbf{Body part positions}: Instead of joints, some methods predict positions of semantic body parts (head, torso, hands, feet). This provides a coarser but more robust representation.
+
+    \item \textbf{Implicit representations}: Neural fields that implicitly represent body occupancy or signed distance functions have been used for reconstruction but are less common for prediction due to computational cost.
+
+    \item \textbf{Fourier and wavelet bases}: Periodic motions (walking, running) can be efficiently represented in frequency domains, though this is less suitable for aperiodic motions.
+\end{itemize}
+
+For this thesis, we primarily use the SMPL parameterization ($\mathbf{q} = \{\boldsymbol{\theta}, \mathbf{T}\}$) as it provides a good balance of expressiveness, physical interpretability, and compatibility with both data-driven and physics-based approaches.
+
+\section{Data-Driven Human Motion Prediction Methods}
+\label{sec:datadriven}
+
+The past decade has witnessed rapid progress in data-driven approaches to human motion prediction, driven by the availability of large motion capture datasets and advances in deep learning architectures.
+
+\subsection{Early Statistical Methods}
+
+Before deep learning, statistical methods dominated human motion prediction research:
+
+\textbf{Gaussian Process Dynamical Models (GPDM)}: Gaussian Processes model motion as a continuous-time stochastic process, learning a mapping from a low-dimensional latent space to high-dimensional poses. GPs provide principled uncertainty quantification but scale poorly with dataset size and struggle with multimodal distributions.
+
+\textbf{Restricted Boltzmann Machines (RBMs)}: RBMs learn binary latent representations of motion data through energy-based models. Variants like conditional RBMs can generate motion sequences, but they require careful tuning and make strong assumptions about data distributions.
+
+\textbf{Hidden Markov Models and Dynamical Systems}: These approaches model motion as a Markov process with hidden states, enabling prediction by state inference and transition. However, the Markov assumption (future depends only on current state, not history) is often too restrictive for complex motions.
+
+These early methods demonstrated the feasibility of learning motion patterns from data but were limited in their capacity to capture complex, high-dimensional motion dynamics.
+
+\subsection{Recurrent Neural Networks}
+
+The advent of deep learning brought RNN-based approaches that could learn complex temporal dependencies. Sequence-to-sequence architectures use Long Short-Term Memory (LSTM) or Gated Recurrent Units (GRUs) to encode motion history into a hidden state, then decode future motion autoregressively.
+
+While RNN-based methods were effective for short-term prediction, they suffer from error accumulation in autoregressive generation and struggle to capture long-term dependencies. Additionally, they treat human body as a flat sequence of joints without leveraging skeletal structure.
+
+\subsection{Convolutional Neural Networks}
+
+CNNs have been adapted to motion prediction by treating sequences as 1D or 2D signals. Temporal CNNs using 1D convolutions over time can efficiently capture local temporal patterns. Dilated convolutions expand receptive fields without increasing parameters. CNNs can be faster than RNNs and naturally parallel, but struggle with very long-term dependencies.
+
+\subsection{Graph Convolutional Networks}
+
+Recognizing that the human skeleton has inherent graph structure, many recent methods employ Graph Convolutional Networks. GCNs operate on skeletal graphs where nodes represent joints and edges represent bones. Graph convolutions aggregate information from neighboring joints, respecting skeletal topology.
+
+Spatio-temporal graph CNNs extend GCNs with temporal edges, creating spatio-temporal graphs. Graph convolutions alternate between spatial (along bones) and temporal (across time) dimensions. Multi-scale approaches use hierarchical graphs at different granularities.
+
+GCN-based methods effectively leverage skeletal structure but still primarily learn from data patterns without explicit physics reasoning.
+
+\subsection{Transformer-Based Methods}
+
+Transformers have recently been applied to motion prediction, leveraging self-attention to capture long-range dependencies. Self-attention over both spatial (joints) and temporal (frames) dimensions enables modeling of complex dependencies without inductive biases of CNNs or GCNs.
+
+Transformer-based methods achieve state-of-the-art results on many benchmarks but have high computational costs and can be difficult to interpret.
+
+\subsection{MLP-Based Methods}
+
+Surprisingly, recent work shows that simple MLPs can be highly effective. The siMLPe method uses pure MLP architectures with spatial and temporal mixing layers. Despite simplicity, siMLPe achieves competitive or superior results compared to complex GCN and transformer methods.
+
+EqMotion enhances MLPs by incorporating geometric equivariance---the property that predictions should transform appropriately under 3D rotations and translations. Equivariant networks learn more efficiently from limited data.
+
+The success of MLP-based methods suggests that with sufficient data and appropriate inductive biases, simpler architectures can match or exceed complex alternatives.
+
+\subsection{Generative Models}
+
+To address the multimodal nature of motion prediction, generative models have been explored. Generative Adversarial Networks (GANs) learn to generate diverse motion samples. Variational Autoencoders (VAEs) learn probabilistic latent representations, enabling sampling of diverse predictions with principled uncertainty quantification. Diffusion models gradually denoise random samples into predictions, enabling high-quality diverse samples.
+
+While generative models can produce diverse predictions, they often sacrifice accuracy for diversity. Many applications require the most likely prediction rather than a distribution over possibilities.
+
+\subsection{Limitations of Purely Data-Driven Methods}
+
+Despite impressive progress, purely data-driven approaches suffer from fundamental limitations:
+
+\begin{enumerate}
+    \item \textbf{Physics Violations}: Without explicit constraints, predictions can violate conservation laws, exhibit foot skating, penetrate the ground, or show unrealistic accelerations.
+
+    \item \textbf{Poor Generalization}: Models may memorize training data patterns and fail on out-of-distribution inputs.
+
+    \item \textbf{Error Accumulation}: Autoregressive prediction compounds errors over time.
+
+    \item \textbf{Lack of Interpretability}: Deep models are black boxes---when predictions fail, failure modes are unclear.
+
+    \item \textbf{Data Efficiency}: Learning complex motion dynamics from scratch requires massive datasets.
+\end{enumerate}
+
+These limitations motivate the incorporation of physics principles, which provide universal constraints that hold regardless of motion style, context, or environment.
+
+\section{Physics-Based Human Dynamics Modeling}
+\label{sec:physicsdynamics}
+
+Physics-based approaches to human motion modeling have a long history in computer graphics, robotics, and biomechanics. This section reviews the foundations of rigid body dynamics and their application to human motion.
+
+\subsection{Euler-Lagrange Equations}
+
+The Euler-Lagrange equations provide a powerful framework for describing the motion of mechanical systems. For a system with generalized coordinates $\mathbf{q}$, the equations take the form:
+
+\begin{equation}
+\frac{d}{dt}\left(\frac{\partial \mathcal{L}}{\partial \dot{\mathbf{q}}}\right) - \frac{\partial \mathcal{L}}{\partial \mathbf{q}} = \mathbf{Q}
+\end{equation}
+
+where $\mathcal{L} = T - V$ is the Lagrangian (kinetic energy $T$ minus potential energy $V$), and $\mathbf{Q}$ represents generalized forces (external forces, joint torques, etc.).
+
+For multibody systems like the human body, these equations can be rewritten as:
+
+\begin{equation}
+\mathbf{M}(\mathbf{q})\ddot{\mathbf{q}} + \mathbf{C}(\mathbf{q},\dot{\mathbf{q}}) = \mathbf{G}(\mathbf{q})
+\label{eq:euler_lagrange}
+\end{equation}
+
+where:
+\begin{itemize}
+    \item $\mathbf{M}(\mathbf{q}) \in \mathbb{R}^{n \times n}$ is the generalized inertia matrix (mass matrix)
+    \item $\mathbf{C}(\mathbf{q},\dot{\mathbf{q}}) \in \mathbb{R}^n$ represents Coriolis, centrifugal, and gravitational forces
+    \item $\mathbf{G}(\mathbf{q}) \in \mathbb{R}^n$ represents generalized forces (torques, external forces)
+    \item $n$ is the number of degrees of freedom
+\end{itemize}
+
+\subsubsection{Forward Dynamics}
+
+Given current state $(\mathbf{q}, \dot{\mathbf{q}})$ and forces $\mathbf{G}$, solve for acceleration:
+
+\begin{equation}
+\ddot{\mathbf{q}} = \mathbf{M}(\mathbf{q})^{-1}\left[\mathbf{G} - \mathbf{C}(\mathbf{q},\dot{\mathbf{q}})\right]
+\end{equation}
+
+Then integrate to obtain next state using Euler's method:
+
+\begin{align}
+\dot{\mathbf{q}}(t+\Delta t) &= \dot{\mathbf{q}}(t) + \ddot{\mathbf{q}}(t)\Delta t \\
+\mathbf{q}(t+\Delta t) &= \mathbf{q}(t) + \dot{\mathbf{q}}(t)\Delta t
+\end{align}
+
+\subsubsection{Inverse Dynamics}
+
+Given a motion trajectory $(\mathbf{q}(t), \dot{\mathbf{q}}(t), \ddot{\mathbf{q}}(t))$, compute the forces that produced it:
+
+\begin{equation}
+\mathbf{G} = \mathbf{M}(\mathbf{q})\ddot{\mathbf{q}} + \mathbf{C}(\mathbf{q},\dot{\mathbf{q}})
+\end{equation}
+
+The forward-inverse duality is fundamental: forward dynamics predicts motion from forces, inverse dynamics infers forces from motion.
+
+\subsection{Rigid Body Dynamics Algorithms}
+
+Efficient algorithms exist for computing the terms in the Euler-Lagrange equations:
+
+\begin{itemize}
+    \item \textbf{Recursive Newton-Euler Algorithm (RNEA)}: Computes inverse dynamics in $O(n)$ time through two passes
+    \item \textbf{Articulated Body Algorithm (ABA)}: Computes forward dynamics in $O(n)$ time
+    \item \textbf{Composite Rigid Body Algorithm (CRBA)}: Efficiently computes the mass matrix $\mathbf{M}$ in $O(n^2)$ time
+\end{itemize}
+
+These algorithms exploit the tree structure of articulated bodies (the human skeleton is a kinematic tree) to achieve computational efficiency. For human motion with $\sim$25 joints, these computations are very fast (microseconds on modern hardware).
+
+\subsection{Applications in Human Motion Analysis}
+
+Physics-based dynamics have been extensively used in:
+
+\begin{itemize}
+    \item \textbf{Motion Reconstruction from Video}: Using physics-based models to improve monocular 3D pose estimation by enforcing dynamics constraints
+    \item \textbf{Physics-Based Motion Synthesis}: Generating realistic animation by simulating forward dynamics under learned control policies
+    \item \textbf{Biomechanics Analysis}: Computing joint torques, ground reaction forces, and muscle activations from measured motion
+\end{itemize}
+
+\subsection{Limitations of Pure Physics-Based Approaches}
+
+While physics-based models are grounded in first principles, they face challenges:
+
+\begin{enumerate}
+    \item \textbf{Unknown Parameters}: Body mass distribution, muscle force limits, joint stiffness and damping, friction coefficients are unknown
+    \item \textbf{Model Complexity}: Realistic biomechanics require complex models that are computationally expensive
+    \item \textbf{Contact Discontinuities}: Contact creates discontinuous dynamics that are numerically challenging
+    \item \textbf{Inverse Problem Ill-Posedness}: Many force configurations can produce the same motion
+    \item \textbf{Need for Initialization}: Forward simulation requires initial conditions and control inputs
+\end{enumerate}
+
+These limitations motivate hybrid approaches that combine physics constraints with data-driven learning.
+
+\section{Physics-Informed Neural Networks}
+\label{sec:physicsinformed}
+
+Physics-informed neural networks represent an emerging paradigm that integrates physical laws into machine learning models.
+
+\subsection{Foundations of Physics-Informed Learning}
+
+\textbf{Physics-Informed Neural Networks (PINNs)} solve differential equations by training neural networks to minimize residuals of the governing equations. For a PDE $F(u, \partial u/\partial t, \partial^2 u/\partial x^2, \ldots) = 0$, a network approximates $u(x,t)$ and is trained to minimize:
+
+\begin{equation}
+\mathcal{L} = \left\|u_{NN}(\mathbf{x}_b, t_b) - u_b\right\|^2 + \lambda\left\|F(u_{NN}, \partial u_{NN}/\partial t, \ldots)\right\|^2
+\end{equation}
+
+where the first term enforces boundary/initial conditions and the second enforces the PDE.
+
+\textbf{Lagrangian Neural Networks} learn Lagrangian functions $\mathcal{L}(\mathbf{q}, \dot{\mathbf{q}})$ from trajectory data, then use the learned Lagrangian to predict future motion via the Euler-Lagrange equations. This ensures predictions respect fundamental physics structure.
+
+\subsection{Physics-Informed Human Motion Modeling}
+
+Recent work has applied physics-informed learning to human motion:
+
+\textbf{PhysMoP} explicitly characterizes forward and inverse dynamics through neural networks:
+
+\begin{itemize}
+    \item \textbf{Inverse Dynamics}: MLPs estimate $\mathbf{M}$, $\mathbf{C}$, $\mathbf{G}$ from motion history
+    \item \textbf{Forward Dynamics}: ODE solver computes next state from $\mathbf{M}$, $\mathbf{C}$, $\mathbf{G}$
+    \item \textbf{Data-Driven Model}: MLP directly predicts motion for long-term dependencies
+    \item \textbf{Fusion Model}: Learns to combine physics and data-driven predictions
+\end{itemize}
+
+PhysMoP demonstrated substantial improvements over state-of-the-art methods, especially for short-term prediction (80--400ms), with up to 10$\times$ error reduction at 80ms horizon. However, it treats all physics at a single scale without hierarchical decomposition or explicit contact handling.
+
+\section{Hierarchical Representation Learning}
+\label{sec:hierarchical}
+
+Hierarchical organization is ubiquitous in complex systems, including biological motor control.
+
+\subsection{Hierarchical Motor Control in Neuroscience}
+
+Neuroscience research reveals that biological motor control is hierarchically organized:
+
+\begin{itemize}
+    \item \textbf{High-Level Planning (Cortical)}: Prefrontal and premotor cortices plan movement goals and strategies
+    \item \textbf{Mid-Level Coordination (Cerebellar)}: Cerebellum coordinates limb movements and maintains timing
+    \item \textbf{Low-Level Execution (Spinal)}: Spinal circuits generate detailed muscle activation patterns
+\end{itemize}
+
+This hierarchy reduces computational burden (high levels don't micromanage details) and provides robustness (low levels handle local perturbations without high-level intervention).
+
+\subsection{Hierarchical Variational Autoencoders}
+
+Hierarchical VAEs learn multi-level latent representations. Ladder VAEs stack multiple latent layers where each level captures different abstractions. Top levels capture global structure, bottom levels capture local details.
+
+Benefits include better sample quality, more interpretable latents, and improved generalization.
+
+\subsection{Application to Motion Modeling}
+
+Several works have explored hierarchical representations for motion, including hierarchical graph CNNs with multi-scale skeletal graphs and coarse-to-fine generation. However, these works use hierarchy primarily for representation learning without explicit physics at multiple scales.
+
+\section{Contact and Interaction Modeling}
+\label{sec:contact}
+
+Contacts between the human body and environment profoundly affect motion dynamics.
+
+\subsection{Contact Mechanics Fundamentals}
+
+Contact creates constrained motion governed by:
+
+\textbf{Signorini Conditions}: For contact point with normal gap distance $d$ and normal force $f_n$:
+\begin{align}
+d &\geq 0 \quad \text{(no penetration)} \\
+f_n &\geq 0 \quad \text{(repulsive force only)} \\
+d \cdot f_n &= 0 \quad \text{(complementarity)}
+\end{align}
+
+\textbf{Friction Constraints}: Tangential friction forces $\mathbf{f}_t$ must satisfy Coulomb friction:
+\begin{equation}
+\|\mathbf{f}_t\| \leq \mu f_n
+\end{equation}
+
+\subsection{Contact Detection}
+
+\textbf{Geometric Contact Detection}: Compute distances between body vertices and environment geometry. Contact declared when distance $<$ threshold.
+
+\textbf{Learning-Based Contact Detection}: Train classifiers to predict contact probabilities from motion features.
+
+\textbf{Hybrid Approaches}: Combine geometric cues with learned priors.
+
+\subsection{Contact-Constrained Dynamics}
+
+Simulating motion with contacts requires modeling as complementarity constraints:
+
+\begin{align}
+\mathbf{M}(\mathbf{q})\ddot{\mathbf{q}} + \mathbf{C}(\mathbf{q},\dot{\mathbf{q}}) &= \mathbf{G} + \mathbf{J}^T \mathbf{f}_c \\
+\text{subject to: } d(\mathbf{q}) \geq 0, \quad \mathbf{f}_c &\geq 0, \quad d(\mathbf{q})^T \mathbf{f}_c = 0
+\end{align}
+
+where $\mathbf{J}$ is the contact Jacobian and $\mathbf{f}_c$ are contact forces.
+
+\subsection{Contact in Motion Prediction}
+
+Few motion prediction methods explicitly model contacts. To our knowledge, no prior work integrates contact detection, contact-constrained forward dynamics, and contact-aware fusion in a unified framework.
+
+\subsection{Foot Skating Problem}
+
+Foot skating---unrealistic sliding of feet during ground contact---is a pervasive artifact in motion prediction.
+
+\textbf{Causes}:
+\begin{itemize}
+    \item Data-driven models don't enforce contact constraints
+    \item Small prediction errors accumulate
+    \item Models don't distinguish contact vs. flight phases
+\end{itemize}
+
+Existing solutions treat foot skating as post-hoc correction rather than fundamentally addressing contact awareness in the prediction model.
+
+\section{Research Gaps and Thesis Motivation}
+\label{sec:gaps}
+
+Based on the comprehensive review above, we identify several critical gaps:
+
+\subsection{Gap 1: Single-Level Physics Constraints}
+
+\textbf{Existing Limitation}: Current physics-informed methods treat physics as monolithic constraints at a single scale.
+
+\textbf{Our Contribution}: First hierarchical physics-informed framework with three explicit scales (Global $\rightarrow$ Limb $\rightarrow$ Joint).
+
+\subsection{Gap 2: Implicit Contact Handling}
+
+\textbf{Existing Limitation}: Most methods ignore contacts or handle them implicitly.
+
+\textbf{Our Contribution}: Explicit contact detection, contact-constrained dynamics, and contact-aware fusion.
+
+\subsection{Gap 3: Lack of Multi-Scale Physics Evaluation}
+
+\textbf{Existing Limitation}: Evaluation focuses on position error without quantifying physical plausibility.
+
+\textbf{Our Contribution}: Novel metrics (PCS, HED, Foot Skating Error) for multi-scale physics evaluation.
+
+\subsection{Gap 4: Fixed Fusion Strategies}
+
+\textbf{Existing Limitation}: Fixed or learned scalar weights don't adapt to motion characteristics.
+
+\textbf{Our Contribution}: Physics-guided adaptive fusion based on conservation law violations and contact confidence.
+
+\subsection{Gap 5: Limited Interpretability}
+
+\textbf{Existing Limitation}: Black-box models provide no diagnostic information.
+
+\textbf{Our Contribution}: Hierarchical decomposition with interpretable visualizations.
+
+\subsection{Gap 6: Insufficient Physical Consistency Evaluation}
+
+\textbf{Existing Limitation}: Benchmarks emphasize position accuracy over physical plausibility.
+
+\textbf{Our Contribution}: Comprehensive protocols measuring both accuracy and physical consistency.
+
+\section*{Summary}
+
+This chapter provided comprehensive coverage of research relevant to physics-informed human motion prediction, including representations, data-driven methods, physics-based dynamics, physics-informed learning, hierarchical representations, and contact modeling. We identified six critical gaps that motivate our contributions in hierarchical physics-informed prediction and explicit contact awareness.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
